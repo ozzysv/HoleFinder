@@ -22,7 +22,7 @@ from pathlib import Path
 from collections import defaultdict
 from kipy import KiCad
 
-VERSION = "1.1"
+VERSION = "1.2"
 
 NM_PER_MM = 1_000_000.0
 PLUGIN_DIR = Path(__file__).resolve().parent
@@ -129,7 +129,7 @@ class HoleFinderFrame(wx.Frame):
 
         buttons = wx.BoxSizer(wx.HORIZONTAL)
         self.btn_update = wx.Button(panel, label="Update")
-        self.btn_locate = wx.Button(panel, label="Locate")
+        self.btn_locate = wx.Button(panel, label="Locate All")
         self.btn_close = wx.Button(panel, label="Close")
         buttons.Add(self.btn_update, 0, wx.RIGHT, 8)
         buttons.AddStretchSpacer()
@@ -153,7 +153,7 @@ class HoleFinderFrame(wx.Frame):
         self.combo.Bind(wx.EVT_CHOICE, self.on_group)
         self.listbox.Bind(wx.EVT_LISTBOX_DCLICK, self.on_locate)
         self.btn_update.Bind(wx.EVT_BUTTON, self.on_update)
-        self.btn_locate.Bind(wx.EVT_BUTTON, self.on_locate)
+        self.btn_locate.Bind(wx.EVT_BUTTON, self.on_locate_all)
         self.btn_close.Bind(wx.EVT_BUTTON, lambda evt: self.Close())
         self.Bind(wx.EVT_CLOSE, self.on_close)
 
@@ -392,6 +392,27 @@ class HoleFinderFrame(wx.Frame):
             return True
         except Exception:
             return False
+
+    def on_locate_all(self, evt):
+        if not self.items:
+            return
+
+        try:
+            self._blink_generation += 1
+            objects = [h[3] for h in self.items]
+            self.board.clear_selection()
+            self.board.add_to_selection(objects)
+            try:
+                self.kicad.run_action("common.Control.zoomFitSelection")
+            except Exception:
+                # Older KiCad builds may only support fitting the entire board.
+                try:
+                    self.kicad.run_action("common.Control.zoomFitObjects")
+                except Exception:
+                    self.center_selection()
+            self.status.SetLabel(f"Locate All   {len(objects)} drilled objects")
+        except Exception as e:
+            wx.MessageBox(f"Locate All failed:\n{e}", "HoleFinder", wx.OK | wx.ICON_ERROR)
 
     def on_locate(self, evt):
         idx = self.listbox.GetSelection()
